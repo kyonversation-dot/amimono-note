@@ -332,7 +332,7 @@ function setupCounter(p){
     if(got!=null){setCount(got);if(h)h.textContent='聞こえた：'+heardTxt.slice(-20)}
     else{const n=lastNumber(r[0].transcript);const key=i+':'+n;
      const dg=(r[0].transcript.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).match(/\d+/g)||[]).join('');
-     if(n!=null&&n!==count&&!dg.endsWith(String(count))&&key!==lastBad){lastBad=key;if(h)h.textContent='「'+n+'」？ いまは '+count+' です。次は '+(count+1);buzz()}}}};
+     if(n!=null&&n!==count&&(r.isFinal||n>count+2)&&!(!r.isFinal&&String(count+1).startsWith(String(n)))&&!dg.endsWith(String(count))&&key!==lastBad){lastBad=key;if(h)h.textContent='「'+n+'」？ いまは '+count+' です。次は '+(count+1);buzz()}}}};
   rec.onend=()=>{if(listening){try{rec.start()}catch(e){stopVoice()}}};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopVoice();$('vNote').textContent='マイクが許可されていません。設定でマイクを許可してください。'}};
   try{rec.start();listening=true;$('vBtn').textContent='⏹ 止める';$('vBtn').classList.add('loop')}catch(e){toast('マイクを使えませんでした')}};
