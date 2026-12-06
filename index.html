@@ -306,10 +306,15 @@ function lastNumber(text){
  const toks=text.match(/\d+|[〇零一二三四五六七八九十百]+|ゼロ|れい|いち|に|さん|よん|ご|ろく|なな|しち|はち|きゅう|じゅう/g);if(!toks)return null;
  const t=toks[toks.length-1];if(/^\d+$/.test(t))return t.length>3?null:+t;if(t in KN)return KN[t];return kanjiNum(t)}
 /* accept only the next number (+1, or +2 if one was missed); also handles merged digits like "789" */
+const norm=t=>t.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
 function nextFrom(text){
- text=text.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
+ text=norm(text);
+ /* "10 1" or "十 一" heard for 11 */
+ const tk=(text.match(/\d+|[〇零一二三四五六七八九十百]+/g)||[]).map(t=>/^\d+$/.test(t)?+t:kanjiNum(t));
+ if(tk.length>=2){const a=tk[tk.length-2],b=tk[tk.length-1];if(a!=null&&b!=null&&a>=10&&a%10===0&&b<10&&b>0){const v=a+b;if(v===count+1||v===count+2)return v}}
  const digits=(text.match(/\d+/g)||[]).join('');
  for(const want of [count+1,count+2]){const w=String(want);if(digits.endsWith(w))return want}
+ if(count>=10&&count%10===0&&digits.endsWith(String(count)+'1'))return count+1; /* "10"+"1" merged for 11 */
  const n=lastNumber(text);if(n!=null&&n>count&&n<=count+2)return n;return null}
 let actx=null,lastBad='';
 function audioOn(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
@@ -327,12 +332,18 @@ function setupCounter(p){
   rec=new SR();rec.lang='ja-JP';rec.continuous=true;rec.interimResults=true;
   rec.maxAlternatives=5;
   rec.onresult=e=>{const h=$('heard');
-   for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];let got=null,heardTxt=r[0].transcript;
-    for(let j=0;j<r.length&&got==null;j++){const n=nextFrom(r[j].transcript);if(n!=null){got=n;heardTxt=r[j].transcript}}
-    if(got!=null){setCount(got);if(h)h.textContent='聞こえた：'+heardTxt.slice(-20)}
-    else{const n=lastNumber(r[0].transcript);const key=i+':'+n;
-     const dg=(r[0].transcript.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).match(/\d+/g)||[]).join('');
-     if(n!=null&&n!==count&&(r.isFinal||n>count+2)&&!(!r.isFinal&&String(count+1).startsWith(String(n)))&&!dg.endsWith(String(count))&&key!==lastBad){lastBad=key;if(h)h.textContent='「'+n+'」？ いまは '+count+' です。次は '+(count+1);buzz()}}}};
+   /* look only at the newest words: join every result, then judge the last number said */
+   let full='';for(let i=0;i<e.results.length;i++)full+=' '+e.results[i][0].transcript;
+   const last=e.results[e.results.length-1];const fin=last.isFinal;
+   const cands=[full];for(let j=1;j<last.length;j++)cands.push(last[j].transcript);
+   for(const c of cands){const n=nextFrom(c);if(n!=null){setCount(n);if(h)h.textContent='聞こえた：'+c.trim().slice(-16);return}}
+   const n=lastNumber(full);if(n==null||n===count)return;
+   const dg=(norm(full).match(/\d+/g)||[]).join('');if(dg.endsWith(String(count)))return;
+   if(n<count)return; /* echo of a number already counted */
+   if(!fin&&(String(count+1).startsWith(String(n))||String(n).startsWith(String(count))))return; /* still saying it */
+   const bad=n>count+2;
+   const key=e.results.length+':'+n;
+   if(bad&&key!==lastBad){lastBad=key;if(h)h.textContent='「'+n+'」？ いまは '+count+' です。次は '+(count+1);buzz()}};
   rec.onend=()=>{if(listening){try{rec.start()}catch(e){stopVoice()}}};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopVoice();$('vNote').textContent='マイクが許可されていません。設定でマイクを許可してください。'}};
   try{rec.start();listening=true;$('vBtn').textContent='⏹ 止める';$('vBtn').classList.add('loop')}catch(e){toast('マイクを使えませんでした')}};
