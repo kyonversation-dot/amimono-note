@@ -222,7 +222,7 @@ function renderProject(p){
    <div class="sec"><h3>🗣 声で目数を数える（おためし）</h3>
     <div class="count" id="cnt">0</div><div class="heard" id="heard"></div>
     <div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="vBtn">🎤 数え始める</button><button class="btn ghost sm" id="cMinus">−1</button><button class="btn ghost sm" id="cPlus">＋1</button><button class="btn ghost sm" id="cReset">0に戻す</button></div>
-    <p class="note" id="vNote">「いち、に、さん…」と数えると数が進みます。聞き間違いで数が飛ばないよう、次の数（＋1か＋2）だけを受け付けます。ずれたら＋1／−1で直してください。</p></div>
+    <p class="note" id="vNote">「いち、に、さん…」と数えると数が進みます。聞き間違いで数が飛ばないよう、次の数（＋1か＋2）だけを受け付け、ちがう数が聞こえたら「ブッブー」と音で知らせます。ずれたら＋1／−1で直してください。</p></div>
    <div style="margin-top:22px"><button class="btn ghost sm" id="del" style="color:var(--warn);border-color:var(--warn)">この作品を消す</button></div>
   </div>
  </div>`;
@@ -308,6 +308,11 @@ function nextFrom(text){
  const digits=(text.match(/\d+/g)||[]).join('');
  for(const want of [count+1,count+2]){const w=String(want);if(digits.endsWith(w))return want}
  const n=lastNumber(text);if(n!=null&&n>count&&n<=count+2)return n;return null}
+let actx=null;
+function audioOn(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
+function tone(f,t0,d){const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.25,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.connect(g).connect(actx.destination);o.start(t0);o.stop(t0+d+0.02)}
+function buzz(){const c=$('cnt');if(c){c.style.color='var(--warn)';setTimeout(()=>{c.style.color=''},1200)}
+ if(!actx)return;try{actx.resume();const t=actx.currentTime;tone(330,t,0.18);tone(220,t+0.22,0.3)}catch(e){}}
 function setCount(n){count=Math.max(0,n);const c=$('cnt');if(c)c.textContent=count}
 function setupCounter(p){
  setCount(0);
@@ -315,13 +320,14 @@ function setupCounter(p){
  $('cPlus').onclick=()=>setCount(count+1);$('cMinus').onclick=()=>setCount(count-1);$('cReset').onclick=()=>setCount(0);
  if(!SR){$('vBtn').disabled=true;$('vNote').textContent='このブラウザでは声の入力が使えません。iPadならSafariで開いてください。';return}
  $('vBtn').onclick=()=>{if(listening){stopVoice();return}
+  audioOn();
   rec=new SR();rec.lang='ja-JP';rec.continuous=true;rec.interimResults=true;
   rec.maxAlternatives=5;
   rec.onresult=e=>{const h=$('heard');
    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];let got=null,heardTxt=r[0].transcript;
     for(let j=0;j<r.length&&got==null;j++){const n=nextFrom(r[j].transcript);if(n!=null){got=n;heardTxt=r[j].transcript}}
     if(got!=null){setCount(got);if(h)h.textContent='聞こえた：'+heardTxt.slice(-20)}
-    else if(r.isFinal&&h){const n=lastNumber(r[0].transcript);if(n!=null&&n!==count)h.textContent='「'+n+'」は次の数ではないので無視しました'}}};
+    else if(r.isFinal){const n=lastNumber(r[0].transcript);if(n!=null&&n!==count){if(h)h.textContent='「'+n+'」？ いまは '+count+' です。次は '+(count+1);buzz()}}}};
   rec.onend=()=>{if(listening){try{rec.start()}catch(e){stopVoice()}}};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopVoice();$('vNote').textContent='マイクが許可されていません。設定でマイクを許可してください。'}};
   try{rec.start();listening=true;$('vBtn').textContent='⏹ 止める';$('vBtn').classList.add('loop')}catch(e){toast('マイクを使えませんでした')}};
