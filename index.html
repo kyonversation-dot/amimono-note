@@ -222,7 +222,7 @@ function renderProject(p){
    <div class="sec"><h3>🗣 声で目数を数える（おためし）</h3>
     <div class="count" id="cnt">0</div><div class="heard" id="heard"></div>
     <div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="vBtn">🎤 数え始める</button><button class="btn ghost sm" id="cMinus">−1</button><button class="btn ghost sm" id="cPlus">＋1</button><button class="btn ghost sm" id="cReset">0に戻す</button></div>
-    <p class="note" id="vNote">「いち、に、さん…」と数えると、最後に聞こえた数を大きく表示します。</p></div>
+    <p class="note" id="vNote">「いち、に、さん…」と数えると数が進みます。聞き間違いで数が飛ばないよう、次の数（＋1か＋2）だけを受け付けます。ずれたら＋1／−1で直してください。</p></div>
    <div style="margin-top:22px"><button class="btn ghost sm" id="del" style="color:var(--warn);border-color:var(--warn)">この作品を消す</button></div>
   </div>
  </div>`;
@@ -302,6 +302,12 @@ function lastNumber(text){
  text=text.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
  const toks=text.match(/\d+|[〇零一二三四五六七八九十百]+|ゼロ|れい|いち|に|さん|よん|ご|ろく|なな|しち|はち|きゅう|じゅう/g);if(!toks)return null;
  const t=toks[toks.length-1];if(/^\d+$/.test(t))return t.length>3?null:+t;if(t in KN)return KN[t];return kanjiNum(t)}
+/* accept only the next number (+1, or +2 if one was missed); also handles merged digits like "789" */
+function nextFrom(text){
+ text=text.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
+ const digits=(text.match(/\d+/g)||[]).join('');
+ for(const want of [count+1,count+2]){const w=String(want);if(digits.endsWith(w))return want}
+ const n=lastNumber(text);if(n!=null&&n>count&&n<=count+2)return n;return null}
 function setCount(n){count=Math.max(0,n);const c=$('cnt');if(c)c.textContent=count}
 function setupCounter(p){
  setCount(0);
@@ -310,8 +316,12 @@ function setupCounter(p){
  if(!SR){$('vBtn').disabled=true;$('vNote').textContent='このブラウザでは声の入力が使えません。iPadならSafariで開いてください。';return}
  $('vBtn').onclick=()=>{if(listening){stopVoice();return}
   rec=new SR();rec.lang='ja-JP';rec.continuous=true;rec.interimResults=true;
-  rec.onresult=e=>{let txt='';for(let i=e.resultIndex;i<e.results.length;i++)txt+=e.results[i][0].transcript;
-   const h=$('heard');if(h)h.textContent='聞こえた：'+txt.slice(-30);const n=lastNumber(txt);if(n!=null)setCount(n)};
+  rec.maxAlternatives=5;
+  rec.onresult=e=>{const h=$('heard');
+   for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];let got=null,heardTxt=r[0].transcript;
+    for(let j=0;j<r.length&&got==null;j++){const n=nextFrom(r[j].transcript);if(n!=null){got=n;heardTxt=r[j].transcript}}
+    if(got!=null){setCount(got);if(h)h.textContent='聞こえた：'+heardTxt.slice(-20)}
+    else if(r.isFinal&&h){const n=lastNumber(r[0].transcript);if(n!=null&&n!==count)h.textContent='「'+n+'」は次の数ではないので無視しました'}}};
   rec.onend=()=>{if(listening){try{rec.start()}catch(e){stopVoice()}}};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopVoice();$('vNote').textContent='マイクが許可されていません。設定でマイクを許可してください。'}};
   try{rec.start();listening=true;$('vBtn').textContent='⏹ 止める';$('vBtn').classList.add('loop')}catch(e){toast('マイクを使えませんでした')}};
