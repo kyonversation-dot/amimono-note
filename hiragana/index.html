@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hiragana Writing Practice</title>
+<meta name="claude:search" content="A hiragana writing practice and quiz page for beginner Japanese learners. It plays the sound and shows the romaji, the learner writes the character on paper or in a grid square, then reveals the answer and marks it. A stamp chart of the kana table shows progress with red stamps and hanamaru, plus a row of practice days. Like a kana flashcard drill or a teacher's stamp card.">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Hiragana">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, encouraging, a teacher's red pen; few words, big kana
+   IDEA: a 原稿用紙 practice sheet and a teacher's stamp card
+   PICTURE: one large guide-lined writing square; the stamp chart of the kana table
+   COLOUR and TYPE: paper white, sumi ink, vermilion stamp red, indigo support; Klee One for kana, Zen Maru Gothic for UI
+   LAYOUT: tabs on top, the working square centred, controls under it; stacks on phones */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf8f1,#1b1a18);--paper:light-dark(#ffffff,#25231f);--ink:light-dark(#22201c,#efe9dc);
+--mute:light-dark(#7a7368,#a39c8f);--line:light-dark(#e6c9bf,#5a3a33);--red:light-dark(#d23f26,#ff7a5c);
+--indigo:light-dark(#2f4a7a,#9db7ea);--soft:light-dark(#f3ece0,#2e2b26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:2px solid var(--ink);background:var(--paper);padding:6px 18px}
+button:focus-visible{outline:3px solid var(--indigo);outline-offset:2px}
+button.main{background:var(--ink);color:var(--bg)}
+button.red{border-color:var(--red);color:var(--red)}
+header{padding:20px max(5vw,16px) 0;max-width:1100px;margin:auto}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 14px;font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:8px;border-bottom:2px solid var(--line);padding-bottom:12px}
+nav button{border-color:transparent;background:transparent}
+nav button[aria-current=true]{background:var(--red);color:#fff;border-color:var(--red)}
+main{max-width:1100px;margin:auto;padding:24px max(5vw,16px) 48px}
+.view{display:none}.view.on{display:block}
+.kana{font-family:"Klee One",serif;font-weight:600}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"t s" "c s";gap:20px 28px;align-items:start}.top{grid-area:t}.ctl{grid-area:c}.work .sq{grid-area:s}.top .row{gap:20px}
+.prompt{display:flex;flex-direction:column;gap:14px}
+.romaji{font-size:clamp(56px,10vw,96px);line-height:1;font-weight:700;color:var(--indigo);letter-spacing:.02em}
+.hint{color:var(--mute);font-size:15px;margin:0}
+.sq{position:relative;aspect-ratio:1;width:100%;max-width:420px;background:var(--paper);border:3px solid var(--red);border-radius:6px;touch-action:none}
+.sq::before,.sq::after{content:"";position:absolute;pointer-events:none;border:0 dashed var(--line)}
+.sq::before{left:50%;top:0;bottom:0;border-left-width:2px}.sq::after{top:50%;left:0;right:0;border-top-width:2px}
+.sq canvas{position:absolute;inset:0;width:100%;height:100%}
+.sq .ans{position:absolute;inset:0;display:grid;place-items:center;font-size:min(30vw,300px);line-height:1;color:var(--red);opacity:0;transition:opacity .3s;pointer-events:none}
+.sq.show .ans{opacity:.55}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.big{font-size:20px;min-height:56px;padding:8px 26px}
+.counter{font-size:15px;color:var(--mute)}
+.testq{text-align:center;padding:30px 0}
+.testq .num{font-size:22px;color:var(--red);font-weight:700}
+.testq .romaji{font-size:clamp(90px,18vw,180px)}
+.grid{display:grid;gap:8px}
+.results{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.res{background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;min-height:auto}
+.res .kana{font-size:54px;line-height:1.1;display:block}
+.res small{color:var(--mute);font-size:14px}
+.res .mk{display:block;font-size:22px;color:var(--red);height:30px}
+.chart{grid-template-columns:repeat(5,minmax(0,1fr));max-width:620px}
+.cell{position:relative;aspect-ratio:1;background:var(--paper);border:1.5px solid var(--line);border-radius:8px;display:grid;place-items:center}
+.cell .kana{font-size:clamp(28px,6vw,46px)}
+.cell.off{background:var(--soft);opacity:.45}
+.cell svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none}
+.cell .n{position:absolute;right:6px;bottom:2px;font-size:13px;color:var(--red);font-weight:700}
+.cell.blank{border:0;background:none}
+.summary{display:flex;flex-wrap:wrap;gap:28px;margin:0 0 22px}
+.summary b{display:block;font-size:40px;line-height:1.1;color:var(--red)}
+.summary span{color:var(--mute);font-size:15px}
+.days{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 26px}
+.day{width:40px;text-align:center;font-size:13px;color:var(--mute)}
+.day i{display:block;width:34px;height:34px;margin:0 auto 2px;border-radius:50%;border:2px dashed var(--line)}
+.day.done i{border:3px solid var(--red);background:radial-gradient(circle,var(--red) 0 22%,transparent 24%)}
+.rows label{display:flex;gap:12px;align-items:center;min-height:44px;font-size:19px}
+.rows input{width:24px;height:24px;accent-color:var(--red)}
+.panel{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:20px;margin-bottom:20px}
+h2{font-size:22px;margin:0 0 12px}
+.legend{display:flex;flex-wrap:wrap;gap:18px;color:var(--mute);font-size:15px;align-items:center;margin-top:14px}
+.legend svg{width:28px;height:28px;vertical-align:middle}
+.toast{min-height:28px;color:var(--red);font-weight:700}
+@keyframes pop{0%{transform:scale(1.6) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}
+.pop{animation:pop .35s ease-out}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}.sq .ans{transition:none}}
+@media(max-width:700px){.work .sq{max-width:min(100%,calc(100dvh - 320px))!important}.top .hint{display:none}.ctl{gap:6px}.ctl .row{justify-content:center}.ctl .big{font-size:18px;padding:8px 16px}.toast,.counter{min-height:0;text-align:center;font-size:14px}.romaji{line-height:1}}
+@media(max-width:700px){.work{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "s" "c";gap:14px}.work .sq{margin:auto;max-width:min(100%,52vh)}header{padding-top:12px}h1{font-size:24px;margin-bottom:8px}nav{flex-wrap:nowrap;gap:4px;padding-bottom:8px}nav button{padding:4px 10px;font-size:15px;flex:1 1 auto}main{padding-top:14px}.romaji{font-size:56px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hiragana writing <span class="kana" style="color:var(--red)">ひらがな</span></h1>
+  <nav id="tabs">
+    <button data-v="practice" aria-current="true">Practice</button>
+    <button data-v="test">Test</button>
+    <button data-v="stamps">Stamps</button>
+    <button data-v="settings">Teacher</button>
+  </nav>
+</header>
+<main>
+  <section class="view on" id="v-practice">
+    <div class="work">
+      <div class="prompt top">
+        <div class="row"><div class="romaji" id="pRomaji">a</div><button id="pSay" class="big">Listen</button></div>
+        <p class="hint">Listen, then write it on paper or in the box. Then tap “Answer”.</p>
+      </div>
+      <div class="sq" id="pSq"><canvas id="pCv"></canvas><div class="ans kana" id="pAns"></div></div>
+      <div class="prompt ctl">
+        <div class="row" id="pBtns">
+          <button id="pReveal" class="big main">Answer</button>
+          <button id="pClear">Clear</button>
+          <button id="pSkip">Skip ›</button>
+        </div>
+        <div class="row" id="pMark" hidden>
+          <button id="pOk" class="big red">◯ Got it ›</button>
+          <button id="pNg" class="big">△ Not yet ›</button>
+        </div>
+        <div class="toast" id="pToast"></div>
+        <div class="counter" id="pCount"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-test">
+    <div id="tSetup" class="panel">
+      <h2>Lesson starter test</h2>
+      <p class="hint">Random letters you have learned. Write each one on paper, then check all the answers at the end.</p>
+      <div class="row" style="margin-top:14px">
+        <button class="big" data-n="5">5 questions</button>
+        <button class="big main" data-n="10">10 questions</button>
+        <button class="big" data-n="15">15 questions</button>
+      </div>
+    </div>
+    <div id="tRun" hidden>
+      <div class="testq">
+        <div class="num" id="tNum"></div>
+        <div class="romaji" id="tRomaji"></div>
+        <div class="row" style="justify-content:center;margin-top:20px">
+          <button id="tSay" class="big">Listen again</button>
+          <button id="tNext" class="big main">Next</button>
+        </div>
+      </div>
+    </div>
+    <div id="tDone" hidden>
+      <h2>Check your answers</h2>
+      <p class="hint">Tap a card to mark it ◯ (tap again for ×).</p>
+      <div class="grid results" id="tRes"></div>
+      <div class="row" style="margin-top:20px">
+        <button id="tSave" class="big red">Save my stamps</button>
+        <button id="tAgain">New test</button>
+      </div>
+      <div class="toast" id="tToast"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-stamps">
+    <div class="summary" id="sum"></div>
+    <h2>Practice days</h2>
+    <div class="days" id="days"></div>
+    <h2>Stamp chart</h2>
+    <div class="grid chart" id="chart"></div>
+    <div class="legend">
+      <span><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="var(--red)" stroke-width="3"/></svg> Correct 1–2 times</span>
+      <span><svg viewBox="0 0 40 40"><use href="#hana"/></svg> Hanamaru (3 times)</span>
+      <span>Grey = not learned yet</span>
+    </div>
+  </section>
+
+  <section class="view" id="v-settings">
+    <div class="panel">
+      <h2>Rows learned</h2>
+      <p class="hint">Only checked rows appear in Practice and Test.</p>
+      <div class="rows" id="rows"></div>
+    </div>
+    <div class="panel">
+      <h2>Reset records</h2>
+      <p class="hint">Deletes all stamps and practice days saved on this device.</p>
+      <div class="row"><button id="rst" class="red">Reset</button><button id="rstYes" class="main" hidden>Yes, delete everything</button></div>
+    </div>
+  </section>
+</main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="hana" viewBox="0 0 40 40">
+    <g fill="none" stroke="var(--red)" stroke-width="2.4" stroke-linecap="round">
+      <path d="M20 22c-2 0-3-1.5-2-3s3.5-1 4 .5-1 4-3.5 4-5-2-4.5-5 3.5-5 6.5-4.5 5.5 3 5 6-3.5 6-7 6-7.5-3-7-7"/>
+      <path d="M20 4c3 0 4 3 7 3s5 2 4 5 2 4 1 7 2 5-1 7-2 5-5 5-4 3-7 3-4-3-7-3-5-2-4-5-2-4-1-7-2-5 1-7 2-5 5-5 4-3 7-3z"/>
+    </g>
+  </symbol>
+</svg>
+
+<script>
+{
+const ROWS=[
+ ["あ",[["あ","a"],["い","i"],["う","u"],["え","e"],["お","o"]]],
+ ["か",[["か","ka"],["き","ki"],["く","ku"],["け","ke"],["こ","ko"]]],
+ ["さ",[["さ","sa"],["し","shi"],["す","su"],["せ","se"],["そ","so"]]],
+ ["た",[["た","ta"],["ち","chi"],["つ","tsu"],["て","te"],["と","to"]]],
+ ["な",[["な","na"],["に","ni"],["ぬ","nu"],["ね","ne"],["の","no"]]],
+ ["は",[["は","ha"],["ひ","hi"],["ふ","fu"],["へ","he"],["ほ","ho"]]],
+ ["ま",[["ま","ma"],["み","mi"],["む","mu"],["め","me"],["も","mo"]]],
+ ["や",[["や","ya"],null,["ゆ","yu"],null,["よ","yo"]]],
+ ["ら",[["ら","ra"],["り","ri"],["る","ru"],["れ","re"],["ろ","ro"]]],
+ ["わ",[["わ","wa"],null,null,null,["を","wo (o)"]]],
+ ["ん",[["ん","n"],null,null,null,null]]
+];
+const KEY="hira-write-v1";
+const $=id=>document.getElementById(id);
+let st={rows:["あ","か","さ","た","な","は","ま"],marks:{},days:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.rows)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const markDay=()=>{const t=today();if(!st.days.includes(t))st.days.push(t)};
+const pool=()=>ROWS.filter(r=>st.rows.includes(r[0])).flatMap(r=>r[1].filter(Boolean));
+const okOf=k=>(st.marks[k]&&st.marks[k].ok)||0;
+const record=(k,ok)=>{const m=st.marks[k]||(st.marks[k]={ok:0,ng:0});ok?m.ok++:m.ng++;markDay();save()};
+const say=k=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(k==="は"?"は":k);u.lang="ja-JP";u.rate=.8;speechSynthesis.speak(u)}catch(e){}};
+const pick=(exclude)=>{const p=pool().filter(c=>c[0]!==exclude);if(!p.length)return null;
+  const w=p.map(c=>1/(1+okOf(c[0])));let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<p.length;i++){r-=w[i];if(r<=0)return p[i]}return p[p.length-1]};
+
+/* tabs */
+const show=v=>{document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v));
+  if(v==="stamps")drawStamps();if(v==="settings")drawRows();if(v==="practice")sizeCv()};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(b.dataset.v)});
+
+/* writing pad */
+const cv=$("pCv"),cx=cv.getContext("2d");let drawing=false,last=null;
+function sizeCv(){const r=cv.getBoundingClientRect();if(!r.width)return;const d=devicePixelRatio||1;
+  cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0);cx.lineCap="round";cx.lineJoin="round";
+  cx.lineWidth=Math.max(6,r.width/32);cx.strokeStyle=getComputedStyle(document.body).color}
+const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener("pointerdown",e=>{drawing=true;last=pt(e);cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(!drawing)return;const p=pt(e);cx.beginPath();cx.moveTo(last[0],last[1]);cx.lineTo(p[0],p[1]);cx.stroke();last=p});
+["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,()=>drawing=false));
+const ro=new ResizeObserver(sizeCv);ro.observe(cv);
+
+/* practice */
+let cur=null,done=0;
+function nextQ(){cur=pick(cur&&cur[0]);$("pSq").classList.remove("show");$("pMark").hidden=true;$("pBtns").hidden=false;
+  sizeCv();if(!cur){$("pRomaji").textContent="—";$("pAns").textContent="";$("pToast").textContent="Choose the rows you have learned in “Teacher”.";return}
+  $("pRomaji").textContent=cur[1];$("pAns").textContent=cur[0];$("pCount").textContent=done?"Today: "+done+" practised":"";}
+$("pSay").onclick=()=>cur&&say(cur[0]);
+$("pClear").onclick=sizeCv;
+$("pSkip").onclick=()=>{$("pToast").textContent="";nextQ()};
+$("pReveal").onclick=()=>{if(!cur)return;$("pSq").classList.add("show");$("pMark").hidden=false;$("pBtns").hidden=true;say(cur[0])};
+$("pOk").onclick=()=>{record(cur[0],true);done++;const n=okOf(cur[0]);
+  $("pToast").textContent=n===3?"Hanamaru! You mastered "+cur[0]:n>3?"Great!":"Stamp +1";setTimeout(()=>$("pToast").textContent="",1600);nextQ()};
+$("pNg").onclick=()=>{record(cur[0],false);done++;$("pToast").textContent="That’s OK, it will come again";setTimeout(()=>$("pToast").textContent="",1600);nextQ()};
+
+/* test */
+let tq=[],ti=0,tm=[];
+$("tSetup").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  const p=pool();if(!p.length){show("settings");return}
+  const n=+b.dataset.n,bag=[];let s=[...p].sort(()=>Math.random()-.5);
+  while(bag.length<n){if(!s.length)s=[...p].sort(()=>Math.random()-.5);const c=s.pop();if(bag.length&&bag[bag.length-1][0]===c[0])continue;bag.push(c)}
+  tq=bag;ti=0;tm=tq.map(()=>null);$("tSetup").hidden=true;$("tDone").hidden=true;$("tRun").hidden=false;tShow()});
+function tShow(){const c=tq[ti];$("tNum").textContent=(ti+1)+" / "+tq.length;$("tRomaji").textContent=c[1];
+  $("tNext").textContent=ti===tq.length-1?"See answers":"Next";say(c[0])}
+$("tSay").onclick=()=>say(tq[ti][0]);
+$("tNext").onclick=()=>{if(ti<tq.length-1){ti++;tShow()}else{$("tRun").hidden=true;$("tDone").hidden=false;$("tToast").textContent="";drawRes()}};
+function drawRes(){$("tRes").innerHTML=tq.map((c,i)=>'<button class="res" data-i="'+i+'"><small>'+(i+1)+". "+c[1]+'</small><span class="kana">'+c[0]+'</span><span class="mk">'+(tm[i]===true?"◯":tm[i]===false?"×":"")+"</span></button>").join("")}
+$("tRes").addEventListener("click",e=>{const b=e.target.closest(".res");if(!b)return;const i=+b.dataset.i;tm[i]=tm[i]===true?false:true;drawRes()});
+$("tSave").onclick=()=>{let ok=0;tq.forEach((c,i)=>{if(tm[i]!==null){record(c[0],tm[i]);if(tm[i])ok++}});
+  $("tToast").textContent=ok+" / "+tq.length+" correct! Stamps saved";tm=tm.map(()=>null);$("tSave").disabled=true;setTimeout(()=>$("tSave").disabled=false,800)};
+$("tAgain").onclick=()=>{$("tDone").hidden=true;$("tSetup").hidden=false};
+
+/* stamps */
+function drawStamps(){const learned=pool();const hana=learned.filter(c=>okOf(c[0])>=3).length;
+  let streak=0;const d=new Date();for(;;){const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    if(st.days.includes(k)){streak++;d.setDate(d.getDate()-1)}else if(streak===0&&k===today()){d.setDate(d.getDate()-1)}else break}
+  $("sum").innerHTML="<div><b>"+hana+" / "+learned.length+"</b><span>Hanamaru (letters learned)</span></div><div><b>"+(streak===1?"1 day":streak+" days")+"</b><span>Practice streak</span></div><div><b>"+(st.days.length===1?"1 day":st.days.length+" days")+"</b><span>Total practice</span></div>";
+  const out=[];for(let i=13;i>=0;i--){const x=new Date();x.setDate(x.getDate()-i);
+    const k=x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
+    out.push('<div class="day'+(st.days.includes(k)?" done":"")+'"><i></i>'+(x.getMonth()+1)+"/"+x.getDate()+"</div>")}
+  $("days").innerHTML=out.join("");
+  $("chart").innerHTML=ROWS.map(r=>r[1].map(c=>{if(!c)return '<div class="cell blank"></div>';const on=st.rows.includes(r[0]),n=okOf(c[0]);
+    const mark=!on||!n?"":n>=3?'<svg viewBox="0 0 40 40" class="pop"><use href="#hana"/></svg>':'<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--red)" stroke-width="2.5" opacity=".8"/></svg>';
+    return '<div class="cell'+(on?"":" off")+'" title="'+c[1]+'"><span class="kana">'+c[0]+"</span>"+mark+(on&&n?'<span class="n">'+n+"</span>":"")+"</div>"}).join("")).join("")}
+
+/* settings */
+function drawRows(){$("rows").innerHTML=ROWS.map(r=>'<label><input type="checkbox" value="'+r[0]+'"'+(st.rows.includes(r[0])?" checked":"")+'><span class="kana">'+r[0]+"-row</span><span class=\"hint\">"+r[1].filter(Boolean).map(c=>c[0]).join(" ")+"</span></label>").join("")}
+$("rows").addEventListener("change",()=>{st.rows=[...$("rows").querySelectorAll("input:checked")].map(i=>i.value);save();cur=null;nextQ()});
+$("rst").onclick=()=>{$("rstYes").hidden=false};
+$("rstYes").onclick=()=>{st.marks={};st.days=[];save();$("rstYes").hidden=true;$("rst").textContent="Deleted"};
+
+nextQ();
+}
+</script>
+</body>
+</html>
